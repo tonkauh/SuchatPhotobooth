@@ -4,12 +4,14 @@ import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 
 function createWindow(): void {
-  // Create the browser window.
   const mainWindow = new BrowserWindow({
-    width: 900,
-    height: 670,
-    show: false,
+    width: 1080,
+    height: 1920,
+    fullscreen: true,
+    kiosk: true,
     autoHideMenuBar: true,
+    frame: false,
+    show: false,
     ...(process.platform === 'linux' ? { icon } : {}),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
@@ -26,8 +28,7 @@ function createWindow(): void {
     return { action: 'deny' }
   })
 
-  // HMR for renderer base on electron-vite cli.
-  // Load the remote URL for development or the local html file for production.
+  // HMR for renderer based on electron-vite cli.
   if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
     mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL'])
   } else {
@@ -35,40 +36,49 @@ function createWindow(): void {
   }
 }
 
-// This method will be called when Electron has finished
-// initialization and is ready to create browser windows.
-// Some APIs can only be used after this event occurs.
-app.whenReady().then(() => {
-  // Set app user model id for windows
-  electronApp.setAppUserModelId('com.electron')
+// ---------------------------------------------------------------------------
+// IPC handlers — Photobooth
+// ---------------------------------------------------------------------------
 
-  // Default open or close DevTools by F12 in development
-  // and ignore CommandOrControl + R in production.
-  // see https://github.com/alex8088/electron-toolkit/tree/master/packages/utils
+/** Simulate a camera capture. Replace with real gphoto2 / webcam logic. */
+ipcMain.handle('booth:capture', async () => {
+  // TODO: Replace with actual camera capture logic (e.g. gphoto2, webcam grab).
+  // For now we simulate a short delay and return a placeholder path.
+  await new Promise((r) => setTimeout(r, 300))
+  const timestamp = Date.now()
+  const fakePath = join(app.getPath('temp'), `booth_capture_${timestamp}.jpg`)
+  console.log(`[booth] Captured → ${fakePath}`)
+  return fakePath
+})
+
+/** Simulate printing. Replace with real printer integration. */
+ipcMain.handle('booth:print', async (_event, compositePath: string) => {
+  // TODO: Replace with actual print command (e.g. lp / sharp composite → printer).
+  console.log(`[booth] Printing → ${compositePath}`)
+  await new Promise((r) => setTimeout(r, 500))
+  console.log('[booth] Print job sent.')
+})
+
+// ---------------------------------------------------------------------------
+// App lifecycle
+// ---------------------------------------------------------------------------
+
+app.whenReady().then(() => {
+  electronApp.setAppUserModelId('com.photobooth')
+
   app.on('browser-window-created', (_, window) => {
     optimizer.watchWindowShortcuts(window)
   })
 
-  // IPC test
-  ipcMain.on('ping', () => console.log('pong'))
-
   createWindow()
 
-  app.on('activate', function () {
-    // On macOS it's common to re-create a window in the app when the
-    // dock icon is clicked and there are no other windows open.
+  app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })
 })
 
-// Quit when all windows are closed, except on macOS. There, it's common
-// for applications and their menu bar to stay active until the user quits
-// explicitly with Cmd + Q.
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {
     app.quit()
   }
 })
-
-// In this file you can include the rest of your app's specific main process
-// code. You can also put them in separate files and require them here.
